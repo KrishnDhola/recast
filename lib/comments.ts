@@ -6,7 +6,12 @@ const isObject = types.builtInTypes.object;
 import type { FastPathInstance } from "./fast-path";
 import type { PrintFunction } from "./printer";
 import { Lines, concat } from "./lines";
-import { comparePos, fixFaultyLocations, isExportDeclaration } from "./util";
+import {
+  comparePos,
+  fixFaultyLocations,
+  isExportDeclaration,
+  isEnumPart,
+} from "./util";
 
 type Node = types.namedTypes.Node;
 type Comment = types.namedTypes.Comment;
@@ -66,7 +71,9 @@ function getSortedChildNodes(node: Node, lines: Lines, resultArray?: Node[]) {
   if (isArray.check(node)) {
     names = Object.keys(node);
   } else if (isObject.check(node)) {
-    names = types.getFieldNames(node);
+    names = isEnumPart(node)
+      ? ["id", "init", "members"]
+      : types.getFieldNames(node);
   } else {
     return resultArray;
   }

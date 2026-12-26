@@ -305,7 +305,9 @@ function genericPrintNoParens(
     return fromString(n, options);
   }
 
-  namedTypes.Printable.assert(n);
+  if (!util.isEnumPart(n)) {
+    namedTypes.Printable.assert(n);
+  }
 
   const parts: (string | Lines)[] = [];
 
@@ -1892,6 +1894,8 @@ function genericPrintNoParens(
         path.call(print, "body"),
       ]);
 
+    case "EnumBody": // flow-parser, the others are from Babel
+    case "EnumBigIntBody":
     case "EnumBooleanBody":
     case "EnumNumberBody":
     case "EnumStringBody":
@@ -1899,18 +1903,27 @@ function genericPrintNoParens(
       if (n.type === "EnumSymbolBody" || n.explicitType) {
         parts.push(
           " of ",
-          // EnumBooleanBody => boolean, etc.
-          n.type.slice(4, -4).toLowerCase(),
+          typeof n.explicitType === "string"
+            ? n.explicitType
+            : // EnumBooleanBody => boolean, etc.
+              n.type.slice(4, -4).toLowerCase(),
         );
       }
 
-      parts.push(
-        " {\n",
-        fromString("\n")
-          .join(path.map(print, "members"))
-          .indent(options.tabWidth),
-        "\n}",
-      );
+      const members = path.map(print, "members");
+      if (n.hasUnknownMembers) {
+        members.push(fromString("..."));
+      }
+
+      if (members.length === 0) {
+        parts.push(" {}");
+      } else {
+        parts.push(
+          " {\n",
+          fromString("\n").join(members).indent(options.tabWidth),
+          "\n}",
+        );
+      }
 
       return concat(parts);
     }
@@ -1918,13 +1931,14 @@ function genericPrintNoParens(
     case "EnumDefaultedMember":
       return concat([path.call(print, "id"), ","]);
 
+    case "EnumBigIntMember":
     case "EnumBooleanMember":
     case "EnumNumberMember":
     case "EnumStringMember":
       return concat([
         path.call(print, "id"),
         " = ",
-        path.call(print, "init"),
+        typeof n.init === "boolean" ? String(n.init) : path.call(print, "init"),
         ",",
       ]);
 
@@ -2109,7 +2123,11 @@ function genericPrintNoParens(
       return fromString(JSON.stringify(n.value), options);
 
     case "BigIntLiteralTypeAnnotation":
-      return fromString(n.raw, options);
+      return fromString(
+        // Babel has the source text in `extra`.
+        n.raw || getPossibleRaw(n) || n.value + "n",
+        options,
+      );
 
     case "StringTypeAnnotation":
       return fromString("string", options);
@@ -3508,6 +3526,7 @@ function printExportDeclaration(
         decl.declaration.type === "ClassDeclaration" ||
         decl.declaration.type === "TSModuleDeclaration" ||
         decl.declaration.type === "TSInterfaceDeclaration" ||
+        decl.declaration.type === "EnumDeclaration" ||
         decl.declaration.type === "TSEnumDeclaration")
     )
   ) {
