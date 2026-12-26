@@ -366,6 +366,41 @@ describe("type syntax", function () {
     );
   });
 
+  it("prints predicates", () => {
+    const babelFlow = { parser: require("../parsers/flow") };
+    [flowParserParseOptions, babelFlow].forEach((options) => {
+      check("declare function f(x: A): boolean %checks(x);", options);
+      check(
+        "declare export function f(x: A): boolean %checks(!x && g(x));",
+        options,
+      );
+      check(
+        `function f(x): boolean %checks {${eol}  return !!x;${eol}}`,
+        options,
+      );
+      check("const f = (x): boolean %checks => !!x;", options);
+    });
+    check(`function f(x): %checks {${eol}  return !!x;${eol}}`, babelFlow);
+    check("const f = (x): %checks => !!x;", babelFlow);
+  });
+
+  it("prints the `this` parameter of function types", () => {
+    check("type F = (this: T) => void;", flowParserParseOptions);
+    check(
+      "type F = (this: T, a: A, ...rest: B) => void;",
+      flowParserParseOptions,
+    );
+    check("type F = (this: T, A) => void;", flowParserParseOptions);
+    check("declare function f(this: T, a: A): void;", flowParserParseOptions);
+  });
+
+  it("prints the mixins of declared classes", () => {
+    check(
+      "declare class A extends B mixins C, D<T> {}",
+      flowParserParseOptions,
+    );
+  });
+
   it("keeps comments in the empty parentheses of a function type", () => {
     const ast = parse("type F = (/* c */) => void;", flowParserParseOptions);
     ast.program.body[0].right.params.push(

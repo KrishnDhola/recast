@@ -471,7 +471,7 @@ function genericPrintNoParens(
         "(",
         printFunctionParams(path, options, print),
         ")",
-        path.call(print, "returnType"),
+        printReturnType(path, print),
       );
 
       if (n.body) {
@@ -504,7 +504,7 @@ function genericPrintNoParens(
           "(",
           printFunctionParams(path, options, print),
           ")",
-          path.call(print, "returnType"),
+          printReturnType(path, print),
         );
       }
 
@@ -1679,6 +1679,14 @@ function genericPrintNoParens(
         );
       }
 
+      if (n.mixins && n.mixins.length > 0) {
+        // DeclareClass only
+        parts.push(
+          " mixins ",
+          fromString(", ").join(path.map(print, "mixins")),
+        );
+      }
+
       if (n["implements"] && n["implements"].length > 0) {
         parts.push(
           " implements ",
@@ -1861,6 +1869,7 @@ function genericPrintNoParens(
       return printFlowDeclaration(path, [
         "function ",
         path.call(print, "id"),
+        n.predicate ? concat([" ", path.call(print, "predicate")]) : "",
         ";",
       ]);
 
@@ -1957,6 +1966,7 @@ function genericPrintNoParens(
       const hasTypeParameters = !!n.typeParameters;
       const needsParens =
         hasTypeParameters ||
+        n.this ||
         n.params.length !== 1 ||
         n.params[0].name ||
         !printDanglingComments(path, print).isEmpty();
@@ -3337,6 +3347,13 @@ function printFunctionParams(
     }, "defaults");
   }
 
+  if (fun.this) {
+    // The `this` parameter of a Flow function type
+    printed.unshift(
+      concat(["this: ", path.call(print, "this", "typeAnnotation")]),
+    );
+  }
+
   if (fun.rest) {
     printed.push(concat(["...", path.call(print, "rest")]));
   }
@@ -3364,6 +3381,15 @@ function printFunctionParams(
   }
 
   return joined;
+}
+
+function printReturnType(path: any, print: any): Lines {
+  const { returnType, predicate } = path.getValue();
+  const parts = [path.call(print, "returnType")];
+  if (predicate) {
+    parts.push(returnType ? " " : ": ", path.call(print, "predicate"));
+  }
+  return concat(parts);
 }
 
 function maybePrintImportAssertions(

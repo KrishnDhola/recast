@@ -548,6 +548,7 @@ export function canOmitArrowParens(node: any) {
     !param.typeAnnotation &&
     !node.rest &&
     !node.typeParameters &&
-    !node.returnType
+    !node.returnType &&
+    !node.predicate
   );
 }
